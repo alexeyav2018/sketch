@@ -124,7 +124,7 @@ object PlanRenderer {
             p.fill.color = if (room.id == hl.selectedRoomId) withAlpha(style.selection, 0x30) else style.roomFill
             if (p.fill.color != 0) canvas.drawPath(path, p.fill)
         }
-        for (room in doc.rooms) drawWalls(canvas, doc, room, vt, style, p, hl)
+        for (room in doc.rooms) drawWalls(canvas, doc, room, vt, style, p, hl, reports[room.id])
         for (o in doc.openings) drawOpening(canvas, doc, o, vt, style, p, o.id == hl.selectedOpeningId)
         // диагонали
         for (d in doc.dimensions) {
@@ -229,8 +229,12 @@ object PlanRenderer {
                     else {
                         val t = ((a2 - a1) cross d2) / den
                         val q = a1 + d1 * t
-                        // ограничение острых углов
-                        if (q.distanceTo(inner[i]) > 4 * max(thick[prev], thick[next])) a2 else q
+                        // острый угол: вместо далёкого «шипа» — точка на биссектрисе, ограниченная по длине
+                        val lim = 4 * max(thick[prev], thick[next])
+                        if (q.distanceTo(inner[i]) > lim) {
+                            val bis = (n1 + n2).let { if (it.length < 1e-9) n2 else it.normalized() }
+                            inner[i] + bis * lim
+                        } else q
                     }
                 }
                 else -> inner[i]
@@ -240,17 +244,21 @@ object PlanRenderer {
         return out
     }
 
-    private fun drawWalls(canvas: Canvas, doc: PlanDocument, room: Room, vt: ViewTransform, style: PlanStyle, p: Paints, hl: Highlight) {
+    private fun drawWalls(
+        canvas: Canvas, doc: PlanDocument, room: Room, vt: ViewTransform, style: PlanStyle, p: Paints, hl: Highlight,
+        report: RoomReport?,
+    ) {
         val ids = room.vertexIds
         if (ids.size < 2) return
         val inner = doc.roomPolygon(room)
-        val walls = doc.roomWalls(room)
-        if (walls.isEmpty()) return
-        val sign = if (room.closed && signedArea(inner) < 0) -1.0 else 1.0
-        val thick = walls.map { it.thicknessMm }
-        val outer = outerOffset(inner, thick, room.closed, sign)
         val n = inner.size
         val segs = if (room.closed) n else n - 1
+        // стена каждого отрезка контура (null — если в данных её нет: рисуем по толщине по умолчанию)
+        val segWalls = (0 until segs).map { doc.wallBetween(ids[it], ids[(it + 1) % n]) }
+        if (segWalls.all { it == null }) return
+        val sign = if (room.closed && signedArea(inner) < 0) -1.0 else 1.0
+        val thick = segWalls.map { it?.thicknessMm ?: doc.defaultWallThicknessMm }
+        val outer = outerOffset(inner, thick, room.closed, sign)
         val dimmed = hl.dimOthers
         // тело стен: у замкнутого помещения — одна фигура (внешний контур минус внутренний), без швов
         if (room.closed && n >= 3) {
@@ -264,7 +272,7 @@ object PlanRenderer {
             val j = (i + 1) % n
             val quad = listOf(inner[i], inner[j], outer[j], outer[i])
             val path = polyPath(quad, vt, true)
-            val w = walls.getOrNull(i) ?: continue
+            val w = segWalls[i] ?: continue
             val special = w.id == hl.currentWallId || w.id == hl.selectedWallId
             if (room.closed && n >= 3 && !special) continue
             p.fill.color = when {
@@ -282,7 +290,8 @@ object PlanRenderer {
         p.stroke.strokeWidth = style.dp(1f)
         canvas.drawPath(polyPath(outer, vt, room.closed), p.stroke)
         // текущая стена — крупная подсветка со стрелкой обхода
-        walls.forEachIndexed { i, w ->
+        segWalls.forEachIndexed { i, w ->
+            if (w == null) return@forEachIndexed
             if (w.id == hl.currentWallId || w.id == hl.selectedWallId) {
                 val a = vt.toScreen(inner[i]); val b = vt.toScreen(inner[(i + 1) % n])
                 p.stroke.color = if (w.id == hl.currentWallId) style.accent else style.selection
@@ -295,8 +304,8 @@ object PlanRenderer {
             }
         }
         // подписи длин
-        val report = if (room.closed || walls.isNotEmpty()) RoomAnalysis.analyze(doc, room) else null
-        walls.forEachIndexed { i, w ->
+        segWalls.forEachIndexed { i, w ->
+            if (w == null) return@forEachIndexed
             val a = inner[i]; val b = inner[(i + 1) % n]
             val sa = vt.toScreen(a); val sb = vt.toScreen(b)
             val len = a.distanceTo(b)

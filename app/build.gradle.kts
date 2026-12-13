@@ -88,3 +88,9 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.room.testing)
 }
+
+// Robolectric-тестам нужен ui-test-manifest, который подключён только в debug:
+// unit-тесты гоняем на debug-варианте, release-вариант их не запускает.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+}

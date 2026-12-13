@@ -143,7 +143,7 @@ class ScenarioTest {
 
         // заметка
         vm.selectTool(Tool.NOTE)
-        vm.saveNote(null, 4500.0, 1500.0, "Радиатор под окном")
+        vm.saveNote(null, 3700.0, 1600.0, "Радиатор под окном")
 
         vm.selectTool(Tool.EDIT)
         vm.requestFit()

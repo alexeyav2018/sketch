@@ -183,6 +183,7 @@ fun EditorScreen(vm: EditorViewModel, state: EditorUiState, settings: AppSetting
             override fun onCursor(p: Vec2?, tolMm: Double) = vm.updateCursor(p, tolMm)
             override fun onPlace(p: Vec2, tolMm: Double) = vm.placePoint(p, tolMm)
             override fun canDrag(p: Vec2, tolMm: Double) = vm.canDragAt(p, tolMm)
+            override fun dragUsesOffset() = vm.state.value.selection is Selection.Vertex
             override fun onDragStart(p: Vec2) = vm.dragStart(p)
             override fun onDrag(p: Vec2, tolMm: Double) = vm.dragTo(p, tolMm)
             override fun onDragEnd(p: Vec2, tolMm: Double) = vm.dragEnd(p, tolMm)

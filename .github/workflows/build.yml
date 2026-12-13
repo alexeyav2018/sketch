@@ -26,7 +26,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Тесты (geometry + app, включая скриншот-тесты Robolectric)
-        run: ./gradlew test --no-daemon
+        run: ./gradlew :geometry:test :app:testDebugUnitTest --no-daemon
 
       - name: Сборка debug APK
         run: ./gradlew assembleDebug --no-daemon

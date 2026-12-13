@@ -52,6 +52,8 @@ class EditorViewModel(
     private var saveJob: Job? = null
     private var lastRevisionAt = 0L
     private var msgId = 0L
+    private var lastSavedDoc: PlanDocument? = null
+    private var lastRevisionDoc: PlanDocument? = null
 
     init {
         viewModelScope.launch { load() }
@@ -171,11 +173,16 @@ class EditorViewModel(
         val s = _state.value
         if (s.readOnly || s.loading || projectId.isEmpty()) return
         val now = System.currentTimeMillis()
+        // документ не менялся с прошлой записи — не пишем повторно (выход + ON_STOP)
+        if (s.doc === lastSavedDoc && (!forceRevision || s.doc === lastRevisionDoc)) return
         val revision = forceRevision || now - lastRevisionAt > REVISION_INTERVAL_MS
         try {
             withContext(NonCancellable) { repo.savePlan(planId, projectId, s.doc, revision) }
-            if (revision) lastRevisionAt = now
+            lastSavedDoc = s.doc
+            if (revision) { lastRevisionAt = now; lastRevisionDoc = s.doc }
             _state.update { if (it.doc === s.doc) it.copy(saved = true) else it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             showMessage("Ошибка сохранения: ${e.message}", error = true)
         }
@@ -184,14 +191,18 @@ class EditorViewModel(
     /** Вызывается при уходе с экрана. */
     fun flush() {
         saveJob?.cancel()
-        viewModelScope.launch { saveNow(forceRevision = true) }
+        // отдельная область: запись должна завершиться, даже если ViewModel уже очищается
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + NonCancellable).launch { saveNow(forceRevision = true) }
     }
 
     // ---------- инструменты ----------
 
-    fun selectTool(t: Tool) = _state.update {
+    fun selectTool(t: Tool) {
+        if (t != Tool.WALLS && _state.value.drawingRoomId != null) finishChain()
+        _state.update {
         it.copy(tool = t, selection = null, pendingVertexId = null, cursor = null, offerMeasureRoomId = null,
             drawingRoomId = if (t == Tool.WALLS) it.drawingRoomId else null)
+        }
     }
 
     fun requestFit() = _state.update { it.copy(fitRequest = it.fitRequest + 1) }
@@ -342,10 +353,7 @@ class EditorViewModel(
         val s = _state.value
         val start = dragStart ?: return
         val r = when (val sel = s.selection) {
-            is Selection.Vertex -> {
-                val snapped = Snapper.snap(s.doc, p, null, settings().snap().copy(toAngles = false), tolMm, excludeVertexIds = setOf(sel.id))
-                ops.moveVertex(s.doc, sel.id, snapped.pos, solve = false)
-            }
+            is Selection.Vertex -> ops.moveVertex(s.doc, sel.id, dragSnap(s.doc, sel.id, p, tolMm), solve = false)
             is Selection.Note -> ops.moveNote(s.doc, sel.id, p)
             is Selection.Room -> ops.moveRoom(s.doc, sel.id, p - start)
             else -> return
@@ -358,10 +366,7 @@ class EditorViewModel(
         val start = dragStart ?: return
         dragStart = null
         val r = when (val sel = s.selection) {
-            is Selection.Vertex -> {
-                val snapped = Snapper.snap(s.doc, p, null, settings().snap().copy(toAngles = false), tolMm, excludeVertexIds = setOf(sel.id))
-                ops.moveVertex(s.doc, sel.id, snapped.pos, solve = true)
-            }
+            is Selection.Vertex -> ops.moveVertex(s.doc, sel.id, dragSnap(s.doc, sel.id, p, tolMm), solve = true)
             is Selection.Note -> ops.moveNote(s.doc, sel.id, p)
             is Selection.Room -> ops.moveRoom(s.doc, sel.id, p - start)
             else -> null
@@ -371,6 +376,12 @@ class EditorViewModel(
             val measured = (s.selection as? Selection.Vertex)?.let { v -> s.doc.roomOfVertex(v.id)?.let { room -> s.doc.roomWalls(room).any { it.length != null } } } == true
             commit(r, okMessage = if (measured) "Точка перемещена, размеры сохранены" else null, undoable = measured)
         }
+    }
+
+    /** Привязка при перетаскивании точки: к точкам других помещений и выравнивание; свои вершины исключены. */
+    private fun dragSnap(doc: PlanDocument, vertexId: String, p: Vec2, tolMm: Double): Vec2 {
+        val own = doc.roomOfVertex(vertexId)?.vertexIds?.toSet() ?: setOf(vertexId)
+        return Snapper.snap(doc, p, null, settings().snap().copy(toAngles = false), tolMm, excludeVertexIds = own).pos
     }
 
     fun dragCancel() {

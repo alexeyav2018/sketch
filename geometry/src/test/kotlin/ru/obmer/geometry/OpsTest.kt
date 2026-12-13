@@ -204,4 +204,62 @@ class OpsTest {
     fun `минимальная стена`() {
         assertEquals(10.0, RoomSolver.MIN_WALL_MM, 0.0)
     }
+
+    @Test
+    fun `удаление вершины переносит диагональ в длину новой стены`() {
+        val (doc0, rid) = rect()
+        val ids = doc0.room(rid)!!.vertexIds
+        // диагональ 1–3 (через вершину 2); после удаления вершины 2 она станет стеной
+        val d1 = ops.addDimension(doc0, ids[1], ids[3], mm(5000.0)).ok().doc
+        val d = ops.deleteVertex(d1, ids[2]).ok().doc
+        assertTrue(d.dimensions.isEmpty())
+        val w = d.wallBetween(ids[1], ids[3])
+        assertNotNull(w)
+        assertEquals(5000.0, w!!.length!!.valueMm, 1e-9)
+    }
+
+    @Test
+    fun `после удаления вершины стены ориентированы по обходу и делятся`() {
+        val (doc0, rid) = rect()
+        var d = ops.deleteVertex(doc0, doc0.room(rid)!!.vertexIds[2]).ok().doc
+        val room = d.room(rid)!!
+        d.roomWalls(room).forEachIndexed { i, w ->
+            assertEquals(room.vertexIds[i], w.startId)
+            assertEquals(room.vertexIds[(i + 1) % room.vertexIds.size], w.endId)
+        }
+        val w = d.roomWalls(room)[1]
+        val a = d.vertex(w.startId)!!.pos; val b = d.vertex(w.endId)!!.pos
+        d = ops.splitWall(d, w.id, (a + b) * 0.5).ok().doc
+        assertEquals(4, d.room(rid)!!.vertexIds.size)
+        assertEquals(4, d.roomWalls(d.room(rid)!!).size)
+    }
+
+    @Test
+    fun `перенос точки в соседнюю отклоняется`() {
+        val (doc, rid) = rect()
+        val ids = doc.room(rid)!!.vertexIds
+        assertTrue(ops.moveVertex(doc, ids[1], doc.vertex(ids[0])!!.pos) is OpResult.Fail)
+    }
+
+    @Test
+    fun `первая диагональ масштабирует помещение`() {
+        val (doc0, rid) = rect()
+        val ids = doc0.room(rid)!!.vertexIds
+        val d = ops.addDimension(doc0, ids[0], ids[2], mm(10000.0)).ok().doc
+        val p0 = d.vertex(ids[0])!!.pos; val p2 = d.vertex(ids[2])!!.pos
+        assertEquals(10000.0, p0.distanceTo(p2), 0.5)
+        // форма сохранилась: 8000 × 6000
+        assertEquals(8000.0, d.roomLengths(rid)[0], 0.5)
+    }
+
+    @Test
+    fun `удаление крайней стены цепочки убирает висящую точку`() {
+        val (doc, rid) = drawRoom(ops, listOf(Vec2(0.0, 0.0), Vec2(3000.0, 0.0), Vec2(3000.0, 2000.0)), close = false)
+        val last = doc.roomWalls(doc.room(rid)!!).last()
+        val d = ops.deleteWall(doc, last.id).ok().doc
+        assertEquals(1, d.rooms.size)
+        assertEquals(2, d.room(rid)!!.vertexIds.size)
+        assertEquals(2, d.vertices.size)
+        assertEquals(1, d.walls.size)
+    }
 }

@@ -126,6 +126,11 @@ class PlanOps(private val ids: IdGenerator = IdGenerator.Uuid) {
         val room = doc.roomOfVertex(vertexId)
         val moved = doc.copy(vertices = doc.vertices.map { if (it.id == vertexId) Vertex(it.id, p.x, p.y) else it })
         if (room == null) return OpResult.Ok(moved)
+        val poly = moved.roomPolygon(room)
+        val segs = if (room.closed) poly.size else poly.size - 1
+        for (k in 0 until segs) if (poly[k].distanceTo(poly[(k + 1) % poly.size]) < RoomSolver.MIN_WALL_MM)
+            return OpResult.Fail("Точки совпадают — стена нулевой длины")
+        if (room.closed && intersectsSelf(poly)) return OpResult.Fail("Контур самопересекается")
         // при перетаскивании угла допущения в нём и соседях больше не верны
         val r2 = dropAssumptionsAround(room, vertexId)
         var d = moved.replaceRoom(r2)
@@ -185,7 +190,10 @@ class PlanOps(private val ids: IdGenerator = IdGenerator.Uuid) {
         if (doc.dimensions.any { (it.aId == aId && it.bId == bId) || (it.aId == bId && it.bId == aId) })
             return OpResult.Fail("Такой размер уже есть")
         val dim = Dimension(ids.next("d"), aId, bId, value = m)
-        val d = doc.copy(dimensions = doc.dimensions + dim)
+        var d = doc.copy(dimensions = doc.dimensions + dim)
+        if (m != null && RoomSolver.constraints(doc, ra).isEmpty()) {
+            d = scaleRoom(d, ra, m.valueMm / doc.pos(aId).distanceTo(doc.pos(bId)), doc.pos(ra.vertexIds.first()))
+        }
         if (m == null) return OpResult.Ok(d, dim.id)
         return when (val r = solveRoom(d, ra.id, anchor = ra.vertexIds.first())) {
             is OpResult.Ok -> r.copy(createdId = dim.id)
@@ -196,7 +204,10 @@ class PlanOps(private val ids: IdGenerator = IdGenerator.Uuid) {
     fun setDimensionValue(doc: PlanDocument, dimId: String, m: Measurement?): OpResult {
         val dim = doc.dimension(dimId) ?: return OpResult.Fail("Размер не найден")
         val room = doc.roomOfVertex(dim.aId) ?: return OpResult.Fail("Помещение не найдено")
-        val d = doc.copy(dimensions = doc.dimensions.map { if (it.id == dimId) it.copy(value = m) else it })
+        var d = doc.copy(dimensions = doc.dimensions.map { if (it.id == dimId) it.copy(value = m) else it })
+        if (m != null && RoomSolver.constraints(doc, room).isEmpty()) {
+            d = scaleRoom(d, room, m.valueMm / doc.pos(dim.aId).distanceTo(doc.pos(dim.bId)), doc.pos(room.vertexIds.first()))
+        }
         return solveRoom(d, room.id, anchor = room.vertexIds.first())
     }
 
@@ -280,16 +291,20 @@ class PlanOps(private val ids: IdGenerator = IdGenerator.Uuid) {
         val prev = ids0[(i - 1 + n) % n]; val next = ids0[(i + 1) % n]
         val interior = room.closed || (i in 1 until n - 1)
         if (closed && newIds.size < 3) closed = false
+        var dims = doc.dimensions.filterNot { it.aId == vertexId || it.bId == vertexId }
         if (interior && newIds.size >= 2 && (room.closed && newIds.size >= 3 || !room.closed)) {
             if (walls.none { (it.startId == prev && it.endId == next) || (it.startId == next && it.endId == prev) }) {
-                walls = walls + Wall(this.ids.next("w"), prev, next, thicknessMm = doc.defaultWallThicknessMm)
+                // если между соседями была диагональ — её значение становится длиной новой стены
+                val diag = dims.firstOrNull { (it.aId == prev && it.bId == next) || (it.aId == next && it.bId == prev) }
+                walls = walls + Wall(this.ids.next("w"), prev, next, thicknessMm = doc.defaultWallThicknessMm, length = diag?.value)
+                if (diag != null) dims = dims - diag
             }
         }
         var d = doc.copy(
             vertices = doc.vertices.filterNot { it.id == vertexId },
             walls = walls,
             openings = doc.openings.filterNot { it.wallId in incident },
-            dimensions = doc.dimensions.filterNot { it.aId == vertexId || it.bId == vertexId },
+            dimensions = dims,
         )
         if (newIds.isEmpty()) return OpResult.Ok(d.copy(rooms = d.rooms.filterNot { it.id == room.id }))
         val r = room.copy(
@@ -298,8 +313,28 @@ class PlanOps(private val ids: IdGenerator = IdGenerator.Uuid) {
             assumedTurns = room.assumedTurns - setOf(vertexId, prev, next),
             assumedFirstDirection = if (i == 0 || i == 1) null else room.assumedFirstDirection,
         )
-        d = d.replaceRoom(r).pruneOrphans()
+        d = orientWalls(d.replaceRoom(r), r.id).pruneOrphans()
+        d.room(r.id)?.let { d = d.replaceRoom(recordAssumptions(d, it)) }
         return OpResult.Ok(d)
+    }
+
+    /** Ориентировать стены помещения по направлению обхода (проёмы сохраняют положение: fromEnd меняется). */
+    internal fun orientWalls(doc: PlanDocument, roomId: String): PlanDocument {
+        val room = doc.room(roomId) ?: return doc
+        val ids = room.vertexIds
+        val n = ids.size
+        val segs = if (room.closed) n else n - 1
+        val flip = HashSet<String>()
+        for (i in 0 until segs) {
+            val a = ids[i]; val b = ids[(i + 1) % n]
+            val w = doc.wallBetween(a, b) ?: continue
+            if (w.startId == b && w.endId == a) flip += w.id
+        }
+        if (flip.isEmpty()) return doc
+        return doc.copy(
+            walls = doc.walls.map { if (it.id in flip) it.copy(startId = it.endId, endId = it.startId) else it },
+            openings = doc.openings.map { if (it.wallId in flip) it.copy(fromEnd = !it.fromEnd) else it },
+        )
     }
 
     /** Удалить стену: замкнутый контур размыкается, у цепочки — разделяется на две. */
@@ -325,13 +360,19 @@ class PlanOps(private val ids: IdGenerator = IdGenerator.Uuid) {
         } else {
             val first = ids0.subList(0, k + 1)
             val second = ids0.subList(k + 1, n)
-            val r1 = room.copy(vertexIds = first, assumedTurns = room.assumedTurns - ids0[k])
             val newRooms = d.rooms.filterNot { it.id == room.id }.toMutableList()
-            newRooms += r1
-            if (second.isNotEmpty()) {
-                newRooms += Room(ids.next("r"), room.name + " (2)", second.toList(), assumedTurns = room.assumedTurns.filterKeys { it in second && it != ids0[k + 1] })
-            }
-            d = d.copy(rooms = newRooms)
+            val dropVertices = HashSet<String>()
+            if (first.size >= 2) {
+                newRooms += room.copy(vertexIds = first.toList(), assumedTurns = room.assumedTurns.filterKeys { it in first && it != ids0[k] })
+            } else dropVertices += first
+            if (second.size >= 2) {
+                newRooms += room.copy(
+                    id = ids.next("r"), name = room.name + " (2)", vertexIds = second.toList(),
+                    assumedTurns = room.assumedTurns.filterKeys { it in second && it != ids0[k + 1] },
+                    assumedFirstDirection = null,
+                )
+            } else dropVertices += second
+            d = d.copy(rooms = newRooms, vertices = d.vertices.filterNot { it.id in dropVertices })
         }
         return OpResult.Ok(d.pruneOrphans())
     }
@@ -369,14 +410,24 @@ class PlanOps(private val ids: IdGenerator = IdGenerator.Uuid) {
         val openings = doc.openings.map { o ->
             if (o.wallId != wallId) o else {
                 val (s, e) = OpeningGeometry.span(doc, o)
-                if (e <= splitAt) o.copy(wallId = w1.id, offset = o.offset?.copy(valueMm = s), fromEnd = false)
-                else o.copy(wallId = w2.id, offset = o.offset?.copy(valueMm = s - splitAt), fromEnd = false)
+                when {
+                    // опорный угол остался у своей половины — измеренный отступ сохраняется как есть
+                    e <= splitAt && !o.fromEnd -> o.copy(wallId = w1.id)
+                    e > splitAt && o.fromEnd -> o.copy(wallId = w2.id)
+                    // иначе отступ пересчитывается от новой точки (по геометрии)
+                    e <= splitAt -> o.copy(wallId = w1.id, offset = o.offset?.copy(valueMm = s), fromEnd = false)
+                    else -> o.copy(wallId = w2.id, offset = o.offset?.copy(valueMm = s - splitAt), fromEnd = false)
+                }
             }
         }
         val ids0 = room.vertexIds
         val ia = ids0.indexOf(wall.startId); val ib = ids0.indexOf(wall.endId)
         val n = ids0.size
-        val insertAt = if ((ia + 1) % n == ib) ia + 1 else ib + 1
+        val insertAt = when {
+            ia + 1 == ib -> ib
+            ib + 1 == ia -> ia
+            else -> 0 // замыкающая стена (последняя → первая): точка в конец обхода
+        }.let { if (it == 0) n else it }
         val newIds = ids0.toMutableList().also { it.add(insertAt, v.id) }
         val r = room.copy(vertexIds = newIds, assumedTurns = room.assumedTurns + (v.id to 0.0))
         val d = doc.copy(
@@ -414,6 +465,8 @@ fun PlanDocument.pruneOrphans(): PlanDocument {
         vertices = vertices.filter { it.id in inRoom },
         walls = ws,
         openings = openings.filter { it.wallId in wIds },
-        dimensions = dimensions.filter { it.aId in inRoom && it.bId in inRoom },
+        dimensions = dimensions.filter { d ->
+            d.aId in inRoom && d.bId in inRoom && roomsOk.any { r -> d.aId in r.vertexIds && d.bId in r.vertexIds }
+        },
     )
 }

@@ -42,6 +42,8 @@ interface CanvasActions {
     fun onCursor(p: Vec2?, tolMm: Double)
     fun onPlace(p: Vec2, tolMm: Double)
     fun canDrag(p: Vec2, tolMm: Double): Boolean
+    /** Перетаскивать ли со смещённым курсором (точка) или прямо под пальцем (помещение, заметка). */
+    fun dragUsesOffset(): Boolean
     fun onDragStart(p: Vec2)
     fun onDrag(p: Vec2, tolMm: Double)
     fun onDragEnd(p: Vec2, tolMm: Double)
@@ -107,6 +109,8 @@ fun PlanCanvas(
                 var dragging = false
                 var drawing = false
                 var cursorRaw: Vec2? = null
+                var lastDrag: Vec2? = null
+                var dragOffset = false
                 val a = actionsState.value
                 val currentMode = modeState.value
 
@@ -127,6 +131,7 @@ fun PlanCanvas(
                     a.onCursor(cursorRaw, tolMm(dragTol))
                 } else if (a.canDrag(world(start), tolMm(tapTol))) {
                     dragging = true
+                    dragOffset = a.dragUsesOffset()
                     a.onDragStart(world(start))
                 }
 
@@ -162,7 +167,10 @@ fun PlanCanvas(
                                 if (isTap) a.onPlace(world(start), tolMm(tapTol))
                                 else cursorRaw?.let { a.onPlace(it, tolMm(dragTol)) }
                             }
-                            dragging -> if (moved) a.onDragEnd(world(change.position), tolMm(dragTol)) else { a.onDragCancel(); a.onTap(world(start), tolMm(tapTol)) }
+                            dragging -> {
+                                val endP = lastDrag
+                                if (moved && endP != null) a.onDragEnd(endP, tolMm(dragTol)) else { a.onDragCancel(); a.onTap(world(start), tolMm(tapTol)) }
+                            }
                             isTap -> a.onTap(world(start), tolMm(tapTol))
                         }
                         break
@@ -176,7 +184,12 @@ fun PlanCanvas(
                             cursorRaw = world(c)
                             a.onCursor(cursorRaw, tolMm(dragTol))
                         }
-                        dragging -> if (moved) a.onDrag(world(cursorOffset(change.position)), tolMm(dragTol))
+                        dragging -> if (moved) {
+                            // предпросмотр и фиксация — в одной и той же точке
+                            val wp = world(if (dragOffset) cursorOffset(change.position) else change.position)
+                            lastDrag = wp
+                            a.onDrag(wp, tolMm(dragTol))
+                        }
                         moved -> {
                             val d = change.position - change.previousPosition
                             onTransformState.value(vtState.value.pan(d.x, d.y))
