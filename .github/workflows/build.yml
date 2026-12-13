@@ -59,6 +59,11 @@ jobs:
           git tag -f latest-apk
           git push -f origin refs/tags/latest-apk
 
+      - name: Удаление устаревших файлов релиза (APK старого демо)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete-asset latest-apk converter-debug.apk -y --repo "${{ github.repository }}" || true
+
       - name: Публикация в GitHub Release (latest-apk)
         uses: softprops/action-gh-release@v2
         with:
