@@ -479,7 +479,7 @@ class EditorViewModel(
         }
         val drawn = doc.pos(a).distanceTo(doc.pos(b))
         _state.update {
-            it.copy(sheet = Sheet.Length(LengthSheet(LengthTarget.NewDimension(a, b), "Новая диагональ", "по чертежу ≈${drawn.roundToLong()}", null, drawn, false)))
+            it.copy(sheet = Sheet.Length(LengthSheet(LengthTarget.NewDimension(a, b), "Новая диагональ", "по чертежу ≈${drawn.roundToLong()}", null, drawn, false)), message = null)
         }
     }
 

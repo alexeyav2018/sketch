@@ -185,6 +185,31 @@ class ScenarioTest {
     }
 
     @Test
+    fun basementTheme() {
+        env.settings = AppSettings(theme = ru.obmer.sketch.ui.settings.FieldTheme.BASEMENT)
+        val projectId = runBlocking { env.repo.createProject("Подвал", "", LocalDate.of(2026, 1, 1), "") }
+        val planId = runBlocking { env.repo.createPlan(projectId, "Техподполье") }
+        val vm = env.editor(planId)
+        for (p in listOf(Vec2(0.0, 0.0), Vec2(4000.0, 0.0), Vec2(4000.0, 3000.0), Vec2(0.0, 3000.0))) vm.placePoint(p, 100.0)
+        vm.closeContour()
+        val rid = st(vm).doc.rooms.single().id
+        vm.startMeasuringRoom(rid)
+        vm.submitLength(5200, +1)
+        vm.submitLength(3800, +1)
+        vm.closeSheet()
+        // конфликтная диагональ
+        vm.selectTool(Tool.MEASURE)
+        val ids = st(vm).doc.rooms.single().vertexIds
+        vm.onTap(st(vm).doc.pos(ids[0]), 100.0)
+        vm.onTap(st(vm).doc.pos(ids[2]), 100.0)
+        vm.submitLength(6500)
+        vm.selectTool(Tool.EDIT)
+        vm.requestFit()
+        setContent(vm)
+        shot(vm, "13_basement_theme")
+    }
+
+    @Test
     fun undoRedoAndDelete() {
         val projectId = runBlocking { env.repo.createProject("Тест", "", LocalDate.of(2026, 1, 1), "") }
         val planId = runBlocking { env.repo.createPlan(projectId, "План") }
