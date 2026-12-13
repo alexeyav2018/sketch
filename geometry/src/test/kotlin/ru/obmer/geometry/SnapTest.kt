@@ -50,6 +50,15 @@ class SnapTest {
     }
 
     @Test
+    fun `угловая привязка с выравниванием по точке вдоль луча`() {
+        // идём влево по горизонтали от (3000, 2500); точка «a» (0,0) задаёт X=0
+        val r = Snapper.snap(doc, Vec2(-60.0, 2520.0), Vec2(3000.0, 2500.0), all.copy(toGrid = false), tolMm = 100.0)
+        assertEquals(SnapKind.ANGLE, r.kind)
+        assertEquals(Vec2(0.0, 2500.0), r.pos)
+        assertEquals("a", r.alignX)
+    }
+
+    @Test
     fun `сетка`() {
         val r = Snapper.snap(PlanDocument(), Vec2(1234.0, 5678.0), null, all, tolMm = 10.0)
         assertEquals(SnapKind.GRID, r.kind)

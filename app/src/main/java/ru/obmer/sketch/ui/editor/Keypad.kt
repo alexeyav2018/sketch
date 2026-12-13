@@ -128,7 +128,7 @@ fun LengthInputPanel(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, null)
-                                Text(if (text.isEmpty()) "Пропустить" else "Далее", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("Далее", fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     } else {

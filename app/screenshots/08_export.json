@@ -1,0 +1,337 @@
+{
+    "format": "obmer-plan",
+    "formatVersion": 1,
+    "app": "Обмерный эскиз",
+    "exportedAtMs": 0,
+    "project": {
+        "name": "ЖК «Северный», кв. 47",
+        "address": "г. Пермь, ул. Ленина, 12",
+        "date": "2026-12-13"
+    },
+    "plan": {
+        "name": "Этаж 1 — кухня-гостиная",
+        "units": "mm",
+        "rooms": [
+            {
+                "id": "r2",
+                "name": "Кухня-гостиная",
+                "areaM2": 29.98,
+                "perimeterM": 24.6,
+                "heightMm": 2710.0,
+                "closureMm": 0.0
+            }
+        ]
+    },
+    "document": {
+        "schemaVersion": 1,
+        "levelElevationMm": 0.0,
+        "placement": {
+            "originXMm": 0.0,
+            "originYMm": 0.0,
+            "rotationRad": 0.0
+        },
+        "defaultWallHeightMm": 2700.0,
+        "defaultWallThicknessMm": 200.0,
+        "vertices": [
+            {
+                "id": "v1",
+                "x": -4.6777883472122016E-7,
+                "y": 4.554430374474244E-7
+            },
+            {
+                "id": "v3",
+                "x": 7239.999308328502,
+                "y": 4.5542497919222756E-7
+            },
+            {
+                "id": "v5",
+                "x": 7239.76890309293,
+                "y": 3049.9997524388664
+            },
+            {
+                "id": "v7",
+                "x": 3929.769166058328,
+                "y": 3049.9609082655247
+            },
+            {
+                "id": "v9",
+                "x": 3929.802365358329,
+                "y": 5059.961070509113
+            },
+            {
+                "id": "v11",
+                "x": -0.197371716540788,
+                "y": 5059.999834102918
+            }
+        ],
+        "walls": [
+            {
+                "id": "w4",
+                "startId": "v1",
+                "endId": "v3",
+                "thicknessMm": 200.0,
+                "heightMm": null,
+                "length": {
+                    "valueMm": 7240.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437752
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                }
+            },
+            {
+                "id": "w6",
+                "startId": "v3",
+                "endId": "v5",
+                "thicknessMm": 200.0,
+                "heightMm": null,
+                "length": {
+                    "valueMm": 3050.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437756
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                }
+            },
+            {
+                "id": "w8",
+                "startId": "v5",
+                "endId": "v7",
+                "thicknessMm": 200.0,
+                "heightMm": null,
+                "length": {
+                    "valueMm": 3310.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437923
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                }
+            },
+            {
+                "id": "w10",
+                "startId": "v7",
+                "endId": "v9",
+                "thicknessMm": 200.0,
+                "heightMm": null,
+                "length": {
+                    "valueMm": 2010.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437927
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                }
+            },
+            {
+                "id": "w12",
+                "startId": "v9",
+                "endId": "v11",
+                "thicknessMm": 200.0,
+                "heightMm": null,
+                "length": {
+                    "valueMm": 3930.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437930
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                }
+            },
+            {
+                "id": "w13",
+                "startId": "v11",
+                "endId": "v1",
+                "thicknessMm": 200.0,
+                "heightMm": null,
+                "length": {
+                    "valueMm": 5060.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437931
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                }
+            }
+        ],
+        "rooms": [
+            {
+                "id": "r2",
+                "name": "Кухня-гостиная",
+                "vertexIds": [
+                    "v1",
+                    "v3",
+                    "v5",
+                    "v7",
+                    "v9",
+                    "v11"
+                ],
+                "closed": true,
+                "height": {
+                    "valueMm": 2710.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437934
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                },
+                "floorOffsetMm": 0.0,
+                "assumedTurns": {
+                    "v3": 1.5707963267948966,
+                    "v5": 1.5707963267948966,
+                    "v7": -1.5707963267948966,
+                    "v9": 1.5707963267948966,
+                    "v1": 1.5707963267948966,
+                    "v11": 1.5707963267948966
+                },
+                "assumedFirstDirection": 0.0
+            }
+        ],
+        "dimensions": [
+            {
+                "id": "d16",
+                "aId": "v1",
+                "bId": "v5",
+                "kind": "diagonal",
+                "value": {
+                    "valueMm": 7856.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153438325
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                }
+            }
+        ],
+        "openings": [
+            {
+                "id": "o14",
+                "wallId": "w4",
+                "type": "window",
+                "offset": {
+                    "valueMm": 2500.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437936
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                },
+                "width": {
+                    "valueMm": 1500.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437936
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                },
+                "height": {
+                    "valueMm": 1450.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437936
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                },
+                "sill": {
+                    "valueMm": 850.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153437936
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                },
+                "fromEnd": false,
+                "swingInside": true,
+                "hingeAtFar": false
+            },
+            {
+                "id": "o15",
+                "wallId": "w13",
+                "type": "door",
+                "offset": {
+                    "valueMm": 400.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153438322
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                },
+                "width": {
+                    "valueMm": 900.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153438322
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                },
+                "height": {
+                    "valueMm": 2100.0,
+                    "origin": {
+                        "kind": "manual",
+                        "deviceId": null,
+                        "deviceName": null,
+                        "timestampMs": 1797153438322
+                    },
+                    "sigmaMm": null,
+                    "readings": []
+                },
+                "sill": null,
+                "fromEnd": false,
+                "swingInside": true,
+                "hingeAtFar": false
+            }
+        ],
+        "notes": [
+            {
+                "id": "n17",
+                "x": 4500.0,
+                "y": 1500.0,
+                "text": "Радиатор под окном"
+            }
+        ]
+    }
+}

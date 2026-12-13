@@ -66,8 +66,31 @@ object Snapper {
                     if (settings.toGrid && settings.gridStepMm > 0) {
                         l = maxOf(settings.gridStepMm, (l / settings.gridStepMm).roundToLong() * settings.gridStepMm)
                     }
-                    val p = from + Vec2.polar(l, snapped)
-                    return SnapResult(exact(p, from, snapped, l), SnapKind.ANGLE, angle = snapped)
+                    var p = exact(from + Vec2.polar(l, snapped), from, snapped, l)
+                    // выравнивание вдоль луча: точка на луче с той же X или Y, что у существующей вершины
+                    var ax: String? = null; var ay: String? = null
+                    if (settings.toPoints) {
+                        val u = Vec2.polar(1.0, snapped)
+                        var best = tolMm * 0.8
+                        val candidates = doc.vertices.filter { it.id !in excludeVertexIds || it.id in preferVertexIds }
+                            .sortedByDescending { it.id in preferVertexIds }
+                        for (v in candidates) {
+                            if (abs(u.x) > 1e-6) {
+                                val t = (v.x - from.x) / u.x
+                                val q = from + u * t
+                                if (t > 0 && q.distanceTo(p) < best && abs(v.x - from.x) > 1e-6) { best = q.distanceTo(p); p = Vec2(v.x, q.y); ax = v.id; ay = null }
+                            }
+                            if (abs(u.y) > 1e-6) {
+                                val t = (v.y - from.y) / u.y
+                                val q = from + u * t
+                                if (t > 0 && q.distanceTo(p) < best && abs(v.y - from.y) > 1e-6) { best = q.distanceTo(p); p = Vec2(q.x, v.y); ay = v.id; ax = null }
+                            }
+                        }
+                        // для осевых направлений вторая координата остаётся точно на луче
+                        if (ax != null && abs(u.y) < 1e-12) p = Vec2(p.x, from.y)
+                        if (ay != null && abs(u.x) < 1e-12) p = Vec2(from.x, p.y)
+                    }
+                    return SnapResult(p, SnapKind.ANGLE, angle = snapped, alignX = ax, alignY = ay)
                 }
             }
         }

@@ -142,7 +142,8 @@ object PlanRenderer {
                 else -> LabelKind.MEASURED
             }
             val text = d.value?.let { formatMm(it.valueMm) } ?: formatMm(a.distanceTo(b))
-            val mid = (sa + sb) * 0.5
+            // подпись не в середине, чтобы не наезжать на подпись помещения в центре
+            val mid = sa + (sb - sa) * 0.32
             drawLabel(canvas, text, mid, (sb - sa).let { atan2(it.y, it.x) }, kind, style, p, emphasize = d.id == hl.selectedDimensionId)
         }
         // подписи помещений
@@ -251,12 +252,21 @@ object PlanRenderer {
         val n = inner.size
         val segs = if (room.closed) n else n - 1
         val dimmed = hl.dimOthers
-        // тело стен — по четырёхугольнику на каждую стену
+        // тело стен: у замкнутого помещения — одна фигура (внешний контур минус внутренний), без швов
+        if (room.closed && n >= 3) {
+            val body = polyPath(outer, vt, true)
+            body.addPath(polyPath(inner, vt, true))
+            body.fillType = Path.FillType.EVEN_ODD
+            p.fill.color = if (dimmed) withAlpha(style.wallFill, 0x55) else style.wallFill
+            canvas.drawPath(body, p.fill)
+        }
         for (i in 0 until segs) {
             val j = (i + 1) % n
             val quad = listOf(inner[i], inner[j], outer[j], outer[i])
             val path = polyPath(quad, vt, true)
             val w = walls.getOrNull(i) ?: continue
+            val special = w.id == hl.currentWallId || w.id == hl.selectedWallId
+            if (room.closed && n >= 3 && !special) continue
             p.fill.color = when {
                 w.id == hl.currentWallId -> style.accent
                 w.id == hl.selectedWallId -> style.selection

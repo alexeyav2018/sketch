@@ -24,6 +24,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
@@ -120,25 +121,26 @@ fun EditorScreen(vm: EditorViewModel, state: EditorUiState, settings: AppSetting
     fun fit() {
         val b = PlanRenderer.bounds(state.shownDoc)
         if (canvasSize.width == 0) return
-        val pad = 56 * density.density
+        val pad = 64 * density.density
         vt = if (b == null) ViewTransform(canvasSize.width / 8000f, canvasSize.width / 2f, canvasSize.height / 2f)
         else ViewTransform.fit(b[0], b[1], b[2], b[3], canvasSize.width.toFloat(), canvasSize.height.toFloat(), pad)
     }
 
     LaunchedEffect(state.fitRequest, canvasSize) { fit() }
 
-    // последовательный ввод: стена по центру видимой части над панелью, ~60% ширины
+    // последовательный ввод: вид наводится на помещение текущей стены (холст уже уменьшен панелью),
+    // сама стена подсвечена, остальные приглушены
     LaunchedEffect(state.focusWallId, canvasSize) {
         val id = state.focusWallId ?: return@LaunchedEffect
-        val w = state.doc.wall(id) ?: return@LaunchedEffect
+        val room = state.doc.roomOfWall(id) ?: return@LaunchedEffect
         if (canvasSize.width == 0) return@LaunchedEffect
-        val a = state.doc.pos(w.startId); val b = state.doc.pos(w.endId)
-        val len = max(a.distanceTo(b), 300.0)
-        val visibleH = canvasSize.height * 0.42f
-        val target = (canvasSize.width * 0.6f / len).toFloat().coerceIn(ViewTransform.MIN_SCALE, ViewTransform.MAX_SCALE)
-        val scale = minOf(target, vt.scale * 4f, (visibleH * 0.7f / len).toFloat().coerceAtLeast(target * 0.3f))
-        val mid = (a + b) * 0.5
-        vt = ViewTransform(scale, (canvasSize.width / 2f - mid.x * scale).toFloat(), (visibleH / 2f + 24 * density.density + mid.y * scale).toFloat())
+        val poly = state.doc.roomPolygon(room)
+        val t = state.doc.defaultWallThicknessMm
+        val chip = 64 * density.density
+        val pad = 48 * density.density
+        val f = ViewTransform.fit(poly.minOf { it.x } - t, poly.minOf { it.y } - t, poly.maxOf { it.x } + t, poly.maxOf { it.y } + t,
+            canvasSize.width.toFloat(), canvasSize.height - chip, pad)
+        vt = f.copy(ty = f.ty + chip)
     }
 
     LaunchedEffect(state.message?.id) {
@@ -169,7 +171,7 @@ fun EditorScreen(vm: EditorViewModel, state: EditorUiState, settings: AppSetting
         selectedOpeningId = (state.selection as? Selection.Opening)?.id,
         selectedDimensionId = (state.selection as? Selection.Dimension)?.id,
         selectedNoteId = (state.selection as? Selection.Note)?.id,
-        currentWallId = state.focusWallId,
+        currentWallId = state.focusWallId ?: (state.sheet as? Sheet.OpeningEdit)?.opening?.wallId,
         drawingRoomId = state.drawingRoomId,
         pendingVertexId = state.pendingVertexId,
         dimOthers = state.focusWallId != null,
@@ -337,9 +339,9 @@ private fun ContextActions(state: EditorUiState, vm: EditorViewModel) {
             val room = state.drawingRoomId?.let { state.doc.room(it) }
             if (room == null) Hint("Поставьте первую точку")
             else {
-                if (room.vertexIds.size >= 3) Button(onClick = vm::closeContour, modifier = Modifier.height(48.dp)) { Icon(Icons.Filled.Hexagon, null); Text(" Замкнуть") }
-                OutlinedButton(onClick = vm::finishChain, modifier = Modifier.height(48.dp)) { Icon(Icons.Filled.Check, null); Text(" Готово") }
-                OutlinedButton(onClick = vm::removeLastPoint, modifier = Modifier.height(48.dp)) { Text("Убрать точку") }
+                if (room.vertexIds.size >= 3) Button(onClick = vm::closeContour, modifier = Modifier.height(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Icon(Icons.Filled.Hexagon, null); Text(" Замкнуть") }
+                OutlinedButton(onClick = vm::finishChain, modifier = Modifier.height(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Icon(Icons.Filled.Check, null); Text(" Готово") }
+                OutlinedButton(onClick = vm::removeLastPoint, modifier = Modifier.height(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Icon(Icons.AutoMirrored.Filled.Backspace, "Убрать последнюю точку") }
             }
         }
         state.tool == Tool.EDIT -> when (val sel = state.selection) {
